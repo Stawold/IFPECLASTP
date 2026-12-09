@@ -16,7 +16,7 @@ const MIN_TOURS = 2;
 const MAX_TOURS = 10;
 const DEFAULT_DURATION = 30;
 const STEP = 100; // points par joueur éliminé (cumulé sur le thème)
-const MAX_PLAYERS = 40;
+const MAX_PLAYERS = 16;
 const GRACE_MS = 700; // marge réseau avant de clore un tour
 const COLORS = [
   '#ff8c1a', '#ffd60a', '#9be40a', '#12b76a', '#14b8c4', '#38bdf8', '#3b5bff', '#6d3cff',

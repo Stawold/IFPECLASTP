@@ -10,10 +10,10 @@ const mk = (q) => { const c = { st: null }; c.ws = new WebSocket('ws://localhost
   const { code, token } = await (await fetch('http://localhost:3111/api/room', { method: 'POST' })).json();
   require('fs').writeFileSync('/tmp/room.json', JSON.stringify({ code, token }));
   const regie = mk({ room: code, role: 'regie', token }); await regie.ready;
-  const names = ['Léa', 'Tom', 'Camille', 'Hugo', 'Zoé', 'Nathan', 'Inès', 'Lucas', 'Manon', 'Théo', 'Sarah', 'Maxime'];
+  const names = ['Léa', 'Tom', 'Camille', 'Hugo', 'Zoé', 'Nathan', 'Inès', 'Lucas', 'Manon', 'Théo', 'Sarah', 'Maxime', 'Alice', 'Bob', 'Clara', 'Dylan'];
   const P = [];
   for (let i = 0; i < names.length; i++) { const p = mk({ room: code, role: 'player' }); await p.ready; p.send({ a: 'join', name: names[i], color: regie.st.colors[i] }); P.push(p); await wait(20); }
-  const ans = ['Harry', 'Harry', 'Hermione', 'Ron', 'Dumbledore', 'Rogue', 'Hagrid', 'Drago Malefoy', 'Luna', 'Neville', 'Hermione', 'Sirius Black'];
+  const ans = ['Harry', 'Harry', 'Hermione', 'Ron', 'Dumbledore', 'Rogue', 'Hagrid', 'Drago Malefoy', 'Luna', 'Neville', 'Hermione', 'Sirius Black', 'Dobby', 'Fred', 'Ginny', 'Minerva'];
   const steps = [
     async () => {},
     async () => { regie.send({ a: 'showTheme', theme: 'Personnages de Harry Potter', tours: 3, duration: 30 }); await wait(100); regie.send({ a: 'startTour' }); await wait(200); P.forEach((p, i) => i % 3 && p.send({ a: 'answer', text: ans[i] })); },
