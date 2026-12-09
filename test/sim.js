@@ -55,6 +55,20 @@ function client(base, q) {
   regie.send({ a: 'flag', id: ids[0] }); // 1 éliminé
   regie.send({ a: 'validate' }); await wait(100);
   assert.strictEqual(regie.st.players.filter((p) => p.score === 100).length, 9, '9 survivants à 100');
+  // un mot passé au tour 1 est signalé « déjà dit » au tour 2, même venant d'un autre joueur
+  regie.send({ a: 'startTour' }); await wait(80);
+  P[5].send({ a: 'answer', text: 'perso 3' }); P[6].send({ a: 'answer', text: 'PERSO 7' }); P[7].send({ a: 'answer', text: 'Nouveau' }); await wait(150);
+  regie.send({ a: 'endTour' }); await wait(80);
+  const sg = Object.fromEntries(regie.st.players.map((p) => [p.name, p.sug]));
+  assert.strictEqual(sg.J5, 'déjà dit'); assert.strictEqual(sg.J6, 'déjà dit'); assert.strictEqual(sg.J7, null);
+  regie.send({ a: 'validate' }); await wait(100);
+  regie.send({ a: 'startTour' }); await wait(80); regie.send({ a: 'endTour' }); await wait(80); regie.send({ a: 'validate' }); await wait(100);
+  regie.send({ a: 'reset' }); await wait(80);
+  regie.send({ a: 'showTheme', theme: 'Harry Potter', tours: 3, duration: 30 }); await wait(80);
+  regie.send({ a: 'startTour' }); await wait(80);
+  P.forEach((p, i) => p.send({ a: 'answer', text: i < 2 ? 'Harry' : 'Perso ' + i })); await wait(150);
+  regie.send({ a: 'endTour' }); await wait(80);
+  regie.send({ a: 'flag', id: regie.st.players[0].id }); regie.send({ a: 'validate' }); await wait(100);
   assert.strictEqual(regie.st.phase, 'ready');
 
   // joueur tardif = spectateur

@@ -45,7 +45,7 @@ function newRoom() {
     code, token: rid(12), touched: Date.now(), palette: 'neon',
     phase: 'lobby', // lobby | ready | answering | review | recap | final
     theme: '', themeNo: 0, toursTotal: 3, tourNo: 0, duration: DEFAULT_DURATION,
-    endsAt: 0, revealed: false, elimCount: 0,
+    endsAt: 0, revealed: false, elimCount: 0, usedWords: new Set(),
     players: new Map(), clients: new Set(), timer: null, bt: null,
   };
   rooms.set(code, room);
@@ -64,7 +64,7 @@ function suggestions(room) {
     const n = norm(p.answer);
     if (!n) out.set(p.id, 'pas de réponse');
     else if (counts.get(n) > 1) out.set(p.id, 'doublon');
-    else if (p.used.includes(n)) out.set(p.id, 'déjà dit');
+    else if (room.usedWords.has(n)) out.set(p.id, 'déjà dit');
   });
   return out;
 }
@@ -121,7 +121,7 @@ function endAnswering(room) {
 }
 function resetGame(room) {
   clearTimeout(room.timer);
-  Object.assign(room, { phase: 'lobby', theme: '', themeNo: 0, tourNo: 0, elimCount: 0, endsAt: 0, revealed: false });
+  Object.assign(room, { phase: 'lobby', theme: '', themeNo: 0, tourNo: 0, elimCount: 0, endsAt: 0, revealed: false, usedWords: new Set() });
   playersOf(room).forEach((p) => Object.assign(p, {
     score: 0, alive: true, spectator: false, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0,
   }));
@@ -134,6 +134,7 @@ function validateTour(room) {
   const act = inTheme(room);
   const out = act.filter((p) => p.flagged);
   const surv = act.filter((p) => !p.flagged);
+  act.forEach((p) => { const n = norm(p.answer); if (n) room.usedWords.add(n); }); // mots passés : interdits aux tours suivants
   room.elimCount += out.length;
   const gain = room.elimCount * STEP;
   surv.forEach((p) => {
@@ -162,7 +163,7 @@ function regieAction(room, c, m) {
       room.theme = theme;
       room.toursTotal = clamp(parseInt(m.tours, 10) || 3, MIN_TOURS, MAX_TOURS);
       room.duration = clamp(parseInt(m.duration, 10) || DEFAULT_DURATION, 5, 180);
-      room.tourNo = 0; room.elimCount = 0; room.revealed = false;
+      room.tourNo = 0; room.elimCount = 0; room.revealed = false; room.usedWords = new Set();
       ps.forEach((p) => Object.assign(p, {
         alive: true, spectator: false, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0,
       }));

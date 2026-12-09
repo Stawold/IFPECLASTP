@@ -17,6 +17,7 @@ Trois pages : `/regie` (animateur), `/show` (écran géant), `/play` (téléphon
 ## Règles de points
 Un thème = plusieurs tours. À chaque tour validé, chaque survivant gagne **100 pts × nombre total de joueurs éliminés depuis le début du thème**.
 Exemple : 10 joueurs, 1 éliminé au tour 1 -> les 9 survivants +100 ; 7 éliminés au tour 2 (8 au total) -> les 2 survivants +800.
+Un mot déjà dit à un tour précédent du même thème (par n'importe quel joueur) est signalé « déjà dit » et se marque en rouge comme un doublon.
 Le thème s'arrête quand il reste 1 joueur (ou 0) ou que tous les tours sont joués.
 
 ## Déploiement (Render)
