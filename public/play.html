@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>IFPECLASTP</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-palette="ose">
+<div class="play">
+  <div class="top"><span class="logo">IFPECLASTP</span><span class="chip" id="me" hidden><i></i><b id="meName"></b> · <span id="meScore"></span></span></div>
+
+  <!-- Code de salle manquant -->
+  <div class="box" id="vCode" hidden>
+    <h2>Code de la salle</h2>
+    <form id="fCode" style="display:grid;gap:10px"><input class="field" id="inCode" maxlength="4" autocapitalize="characters" style="text-transform:uppercase;text-align:center;font-size:2rem"><button class="btn big">Entrer</button></form>
+  </div>
+
+  <!-- Inscription -->
+  <div class="box" id="vJoin" hidden>
+    <h2>Rejoindre la partie</h2>
+    <form id="fJoin" style="display:grid;gap:14px;text-align:left">
+      <label class="muted">Ton nom de joueur<input class="field" id="inName" maxlength="16" placeholder="Ton pseudo" autocomplete="off"></label>
+      <div class="muted">Ta couleur</div>
+      <div class="swatches" id="sw"></div>
+      <div class="err" id="joinErr"></div>
+      <button class="btn big">C'est parti !</button>
+    </form>
+  </div>
+
+  <div id="vGame" hidden style="display:grid;gap:14px">
+    <div class="box" id="gWait"><h2 id="waitTitle">En attente…</h2><div class="muted" id="waitSub"></div></div>
+
+    <div class="box" id="gTheme" hidden>
+      <div class="muted" id="thKick"></div>
+      <div class="themebig" id="thText"></div>
+      <div id="thTimerWrap" hidden>
+        <div class="timer" id="thTimer">30</div>
+        <div class="bar"><b id="thBar"></b></div>
+      </div>
+      <div id="answerForm" hidden style="display:grid;gap:10px;margin-top:8px">
+        <input class="field" id="inAns" maxlength="40" placeholder="Ta réponse…" autocomplete="off" autocorrect="off" style="font-size:1.4rem;text-align:center">
+        <button class="btn big" id="btnAns">Envoyer</button>
+        <div class="muted" id="ansState"></div>
+      </div>
+      <div class="muted" id="thSub" style="margin-top:8px"></div>
+    </div>
+
+    <div class="box out" id="gOut" hidden><h2>💥 Éliminé pour ce thème</h2><div class="muted">Regarde l'écran, tu reviens au prochain thème !</div></div>
+    <div class="box" id="gGain" hidden><div class="gain" id="gainTxt"></div><div class="muted">Tu es toujours en vie !</div></div>
+    <div class="box" id="gEnd" hidden><h2 id="endTitle"></h2><div class="muted" id="endSub"></div></div>
+  </div>
+  <div class="note muted" id="conn" style="text-align:center" hidden>Reconnexion…</div>
+</div>
+<script src="/shared.js"></script>
+<script>
+const { h, pts, secs, ranking, qrSrc } = IF;
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let room = (params.get('room') || '').toUpperCase();
+let st = null, net = null, color = null, lastAns = '', saveT = null, lastPhaseKey = '';
+const SK = () => 'ifpeclastp.p.' + room;
+const saved = () => { try { return JSON.parse(localStorage.getItem(SK()) || 'null'); } catch { return null; } };
+
+function show(id) { ['vCode', 'vJoin', 'vGame'].forEach((x) => { $(x).hidden = x !== id; }); }
+
+if (!room) { show('vCode'); $('fCode').onsubmit = (e) => { e.preventDefault(); location.search = '?room=' + $('inCode').value.trim().toUpperCase(); }; }
+else startNet();
+
+function startNet() {
+  const s = saved() || {};
+  net = IF.connect({
+    room, role: 'player', pid: s.pid, ptoken: s.ptoken,
+    onState: (x) => { st = x; render(); },
+    onStatus: (x) => { $('conn').hidden = x === 'open'; },
+    onFatal: (m) => { show('vCode'); $('fCode').onsubmit = (e) => { e.preventDefault(); location.search = '?room=' + $('inCode').value.trim().toUpperCase(); }; $('vCode').querySelector('h2').textContent = 'Salle introuvable : vérifie le code'; },
+    onMsg: (m) => {
+      if (m.t === 'joined') { localStorage.setItem(SK(), JSON.stringify({ pid: m.pid, ptoken: m.ptoken })); net.identity(m.pid, m.ptoken); }
+      else if (m.t === 'kicked') { localStorage.removeItem(SK()); net.identity(null, null); }
+      else if (m.t === 'err') { $('joinErr').textContent = m.msg; }
+    },
+  });
+}
+
+$('fJoin').onsubmit = (e) => {
+  e.preventDefault(); $('joinErr').textContent = '';
+  if (!$('inName').value.trim()) return ($('joinErr').textContent = 'Choisis un pseudo.');
+  if (!color) return ($('joinErr').textContent = 'Choisis une couleur.');
+  net.send({ a: 'join', name: $('inName').value, color });
+};
+
+function sendAns() { const v = $('inAns').value; if (v === lastAns) return; lastAns = v; net.send({ a: 'answer', text: v }); }
+$('btnAns').onclick = () => { sendAns(); $('inAns').blur(); $('ansState').textContent = '✓ Réponse envoyée (tu peux la modifier)'; };
+$('inAns').addEventListener('input', () => { clearTimeout(saveT); saveT = setTimeout(sendAns, 400); $('ansState').textContent = ''; });
+$('inAns').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnAns').click(); });
+
+function buildSwatches(s) {
+  const taken = new Set(s.players.map((p) => p.color));
+  const free = s.colors.some((c) => !taken.has(c));
+  if (color && free && taken.has(color)) color = null;
+  const sw = $('sw'); sw.replaceChildren();
+  s.colors.forEach((c) => sw.append(h('button', { type: 'button', class: 'sw' + (c === color ? ' sel' : '') + (free && taken.has(c) ? ' taken' : ''), style: `--c:${c}`, 'aria-label': c, onclick: () => { color = c; buildSwatches(st); } })));
+}
+
+function render() {
+  const s = st; document.body.dataset.palette = s.palette;
+  const me = s.players.find((p) => p.id === s.me);
+  if (!me) {
+    if (saved() && !net.__retry) { /* identité périmée (kick / reset serveur) */ localStorage.removeItem(SK()); net.identity(null, null); }
+    $('me').hidden = true; show('vJoin'); buildSwatches(s);
+    if (s.phase === 'final') $('joinErr').textContent = 'La partie est terminée.';
+    return;
+  }
+  show('vGame');
+  $('me').hidden = false; $('me').style.setProperty('--pc', me.color);
+  $('meName').textContent = me.name; $('meScore').textContent = pts(me.score);
+
+  const P = s.phase, active = me.alive && !me.spectator, themed = ['ready', 'answering', 'review'].includes(P);
+  const key = P + s.tourNo + s.themeNo;
+  const v = { gWait: false, gTheme: false, gOut: false, gGain: false, gEnd: false };
+  if (P === 'lobby') { v.gWait = true; $('waitTitle').textContent = 'Tu es dans la partie !'; $('waitSub').textContent = `${s.players.length} joueur(s) · attends le thème sur l'écran`; }
+  else if (me.spectator && P !== 'recap' && P !== 'final') { v.gWait = true; $('waitTitle').textContent = 'Tu arrives au prochain thème'; $('waitSub').textContent = 'Regarde l\'écran en attendant.'; }
+  else if (themed) {
+    v.gTheme = true;
+    $('thKick').textContent = `Thème ${s.themeNo}/${s.maxThemes}` + (s.tourNo ? ` · Tour ${s.tourNo}/${s.toursTotal}` : '');
+    $('thText').textContent = s.theme;
+    const ans = P === 'answering' && active;
+    $('thTimerWrap').hidden = P !== 'answering';
+    $('answerForm').hidden = !ans; $('answerForm').style.display = ans ? 'grid' : 'none';
+    if (P === 'answering' && lastPhaseKey !== key) { $('inAns').value = ''; lastAns = ''; $('ansState').textContent = ''; if (ans) { navigator.vibrate && navigator.vibrate(150); setTimeout(() => $('inAns').focus(), 50); } }
+    $('thSub').textContent = !active ? 'Tu es éliminé de ce thème.' : P === 'ready' ? (s.tourNo ? 'Tour suivant : prépare-toi !' : 'Prépare-toi, ça va démarrer…') : P === 'review' ? `Ta réponse : ${me.answer || '—'} · la régie vérifie…` : 'Un nom en rapport avec le thème. Attention aux doublons !';
+    if (!active) { v.gOut = true; v.gTheme = P !== 'review' ? v.gTheme : v.gTheme; }
+    if (P === 'ready' && s.tourNo && active && me.lastGain > 0) { v.gGain = true; $('gainTxt').textContent = '+' + me.lastGain + ' pts'; }
+  } else if (P === 'recap' || P === 'final') {
+    v.gEnd = true;
+    const r = ranking(s.players), mine = r.find((x) => x.p.id === me.id);
+    if (P === 'recap') { $('endTitle').textContent = me.themeGain ? `+${me.themeGain} pts sur ce thème` : 'Thème terminé'; $('endSub').textContent = `Total : ${pts(me.score)} · ${mine.rank}${mine.rank === 1 ? 'er' : 'e'} sur ${s.players.length}`; }
+    else {
+      const best = s.best.includes(me.id), worst = s.worst.includes(me.id);
+      $('endTitle').textContent = best ? '👑 Tu as gagné !' : worst ? '💀 Dernier…' : `${mine.rank}${mine.rank === 1 ? 'er' : 'e'} sur ${s.players.length}`;
+      $('endSub').textContent = pts(me.score);
+    }
+  }
+  for (const k in v) $(k).hidden = !v[k];
+  lastPhaseKey = key;
+}
+
+setInterval(() => {
+  if (!st || st.phase !== 'answering') return;
+  const n = secs(st), t = $('thTimer');
+  t.textContent = n; t.classList.toggle('low', n <= 5);
+  $('thBar').style.width = Math.max(0, Math.min(100, ((st.endsAt - IF.serverNow()) / (st.duration * 1000)) * 100)) + '%';
+  if (n === 0) sendAns();
+}, 100);
+</script>
+</body>
+</html>

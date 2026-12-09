@@ -1,0 +1,17 @@
+{
+  "name": "ifpeclastp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "IFPECLASTP - mini-jeu de thèmes en direct (régie + show + joueurs)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/sim.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}

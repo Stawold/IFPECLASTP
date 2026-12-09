@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IFPECLASTP - Show</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="show" data-palette="ose">
+<div id="stage" data-phase="lobby">
+  <div id="center">
+    <!-- Salle d'attente -->
+    <div id="c-lobby" style="display:contents">
+      <div class="title">IFPECLASTP</div>
+      <div class="qrbox"><img id="qr" alt="QR code"></div>
+      <div class="qrurl" id="qrurl"></div>
+      <div class="subline" id="lobbyCount">Scanne pour rejoindre</div>
+    </div>
+    <!-- Thème / chrono -->
+    <div id="c-theme" style="display:contents" hidden>
+      <div class="kicker" id="kicker"></div>
+      <div class="themeline" id="themeline"><span id="themetext"></span></div>
+      <div class="bigtimer" id="bigtimer" hidden></div>
+      <div class="subline" id="subline"></div>
+    </div>
+    <!-- Fin de thème / final -->
+    <div id="c-end" style="display:contents" hidden>
+      <div class="kicker" id="endKicker"></div>
+      <div class="title" id="endTitle" style="font-size:min(5vw,8vh)"></div>
+      <div class="names" id="endNames"></div>
+      <div class="subline" id="endSub"></div>
+      <div class="qrbox" id="miniQr" style="padding:.8vh"><img id="qr2" alt="" style="height:min(12vh,9vw);width:min(12vh,9vw)"></div>
+    </div>
+  </div>
+</div>
+<div id="ask" style="position:fixed;inset:0;display:none;place-items:center;text-align:center"><div class="box">
+  <h2>Code de la salle</h2><p class="muted">Affiché dans la régie</p>
+  <form onsubmit="location.search='?room='+this.c.value.trim().toUpperCase();return false"><input class="field" name="c" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:2rem" autofocus></form>
+</div></div>
+<script src="/shared.js"></script>
+<script>
+const { h, ink, pts, qrSrc, secs, ranking } = IF;
+const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+const stage = document.getElementById('stage'), center = document.getElementById('center');
+const $ = (id) => document.getElementById(id);
+const cards = new Map();
+let st = null, fitKey = '';
+
+if (!room) { $('ask').style.display = 'grid'; stage.hidden = true; }
+else {
+  const joinUrl = location.origin + '/play?room=' + room;
+  $('qr').src = qrSrc(joinUrl); $('qr2').src = qrSrc(joinUrl);
+  $('qrurl').textContent = location.host + '/play  ·  code ' + room;
+  IF.connect({ room, role: 'show', onState: (s) => { st = s; render(); }, onFatal: () => { $('qrurl').textContent = 'Salle introuvable'; } });
+}
+
+/* ----- placement des cadres autour du centre ----- */
+function layout(n) {
+  const W = stage.clientWidth, H = stage.clientHeight, m = Math.min(W, H) * 0.015, ratio = 0.66, VG = 1.4;
+  let cw = Math.min(270, W / 6), ch, tp, capH, capV;
+  const caps = () => {
+    ch = cw * ratio; tp = cw * 0.3; // tp : place pour couronne / crâne au-dessus de la rangée du haut
+    capH = Math.max(1, Math.floor((W - 2 * m) / (cw * 1.05)));
+    capV = Math.max(0, Math.floor((H - 2 * m - tp - 2 * ch * VG) / (ch * VG)));
+    return 2 * capH + 2 * capV;
+  };
+  while (cw > 70 && caps() < n) cw -= 4;
+  caps();
+  // répartition proportionnelle (plus grand reste) : haut, droite, bas, gauche
+  const cap = [capH, capV, capH, capV], tot = cap[0] + cap[1] + cap[2] + cap[3];
+  const raw = cap.map((c) => (n * c) / tot);
+  const c2 = raw.map(Math.floor);
+  let left = n - c2.reduce((a, b) => a + b, 0);
+  raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0 && c2[i] < cap[i]) { c2[i]++; left--; } });
+  for (let i = 0; left > 0; i = (i + 1) % 4) { c2[i]++; left--; }
+  const pos = [], y0 = m + tp + ch * VG * 0.5, y1 = H - m - ch - ch * 0.5;
+  const span = (a, b, k, i) => a + ((i + 0.5) * (b - a)) / k;
+  for (let i = 0; i < c2[0]; i++) pos.push([span(m, W - m, c2[0], i) - cw / 2, m + tp]);
+  for (let i = 0; i < c2[1]; i++) pos.push([W - m - cw, span(y0, y1, c2[1], i) - ch / 2 + ch * 0.5]);
+  for (let i = 0; i < c2[2]; i++) pos.push([span(m, W - m, c2[2], c2[2] - 1 - i) - cw / 2, H - m - ch]);
+  for (let i = 0; i < c2[3]; i++) pos.push([m, span(y0, y1, c2[3], c2[3] - 1 - i) - ch / 2 + ch * 0.5]);
+  Object.assign(center.style, { left: m + cw + 'px', right: m + cw + 'px', top: m + tp + ch + 'px', bottom: m + ch * 1.35 + 'px' });
+  stage.style.setProperty('--cw', cw + 'px');
+  return { cw, ch, pos };
+}
+
+function makeCard(p) {
+  const el = h('div', { class: 'pcard new' },
+    h('div', { class: 'crown', text: '👑' }), h('div', { class: 'skull', text: '💀' }),
+    h('div', { class: 'gain' }),
+    h('div', { class: 'frame' }, h('div', { class: 'pname' }), h('div', { class: 'pans' }), h('div', { class: 'pscore' })));
+  el.addEventListener('animationend', (e) => { if (e.target === el) el.classList.remove('new'); });
+  return el;
+}
+
+function render() {
+  const s = st; if (!s) return;
+  document.body.dataset.palette = s.palette; stage.dataset.phase = s.phase;
+  const L = layout(s.players.length);
+  const showRank = s.phase === 'recap' || s.phase === 'final';
+  const seen = new Set();
+  s.players.forEach((p, i) => {
+    seen.add(p.id);
+    let el = cards.get(p.id);
+    if (!el) { el = makeCard(p); stage.appendChild(el); cards.set(p.id, el); }
+    const [x, y] = L.pos[i] || [0, 0];
+    Object.assign(el.style, { left: x + 'px', top: y + 'px', width: L.cw + 'px', height: L.ch + 'px' });
+    el.style.setProperty('--pc', p.color); el.style.setProperty('--ink', ink(p.color));
+    const dead = !p.alive && !p.spectator && !showRank;
+    el.classList.toggle('flag', p.flagged);
+    el.classList.toggle('dead', dead && !p.flagged);
+    el.classList.toggle('spec', p.spectator);
+    el.classList.toggle('off', !p.connected);
+    el.classList.toggle('gold', showRank && s.best.includes(p.id));
+    el.classList.toggle('black', showRank && s.worst.includes(p.id));
+    el.querySelector('.pname').textContent = p.name;
+    el.querySelector('.pscore').textContent = pts(p.score);
+    const g = el.querySelector('.gain');
+    g.hidden = !(p.lastGain > 0 && (s.phase === 'ready' || s.phase === 'recap'));
+    g.textContent = '+' + p.lastGain;
+    const a = el.querySelector('.pans');
+    let t = '', cls = 'pans';
+    if (s.phase === 'review' && s.revealed && p.answer) t = p.answer;
+    else if ((s.phase === 'answering' || s.phase === 'review') && p.alive && !p.spectator) { t = p.answered ? '✓' : '…'; cls += p.answered ? ' tick' : ' dots'; }
+    if (t.length > 16) cls += ' xlong'; else if (t.length > 8) cls += ' long';
+    a.className = cls; a.textContent = t;
+  });
+  for (const [id, el] of cards) if (!seen.has(id)) { el.remove(); cards.delete(id); }
+  renderCenter(s);
+}
+
+function renderCenter(s) {
+  const lobby = s.phase === 'lobby', themed = ['ready', 'answering', 'review'].includes(s.phase);
+  $('c-lobby').hidden = !lobby; $('c-theme').hidden = !themed; $('c-end').hidden = lobby || themed;
+  // "display:contents" + hidden : on force via style
+  $('c-lobby').style.display = lobby ? 'contents' : 'none';
+  $('c-theme').style.display = themed ? 'contents' : 'none';
+  $('c-end').style.display = (!lobby && !themed) ? 'contents' : 'none';
+  const n = s.players.length;
+  if (lobby) $('lobbyCount').textContent = n ? n + (n > 1 ? ' joueurs connectés' : ' joueur connecté') : 'Scanne le QR code pour rejoindre';
+  if (themed) {
+    $('kicker').textContent = `Thème ${s.themeNo}/${s.maxThemes}` + (s.tourNo ? ` · Tour ${s.tourNo}/${s.toursTotal}` : '');
+    $('themetext').textContent = s.theme;
+    const bt = $('bigtimer');
+    bt.hidden = s.phase !== 'answering';
+    let sub = '';
+    const alive = s.players.filter((p) => p.alive && !p.spectator);
+    if (s.phase === 'ready') sub = s.tourNo ? `Tour ${s.tourNo + 1} · ${s.aliveCount} en vie` : `Prêts ? ${s.aliveCount} joueurs · ${s.toursTotal} tours`;
+    if (s.phase === 'answering') sub = `${alive.filter((p) => p.answered).length}/${alive.length} ont répondu`;
+    if (s.phase === 'review') sub = s.revealed ? 'Les doublons sont éliminés !' : 'Vérification des réponses…';
+    $('subline').textContent = sub;
+    requestAnimationFrame(fit);
+  }
+  if (s.phase === 'recap') {
+    const surv = s.players.filter((p) => p.alive && !p.spectator);
+    $('endKicker').textContent = `Fin du thème ${s.themeNo}/${s.maxThemes}`;
+    $('endTitle').textContent = s.theme;
+    $('endNames').textContent = surv.length ? (surv.length === 1 ? 'Dernier en vie : ' : 'Survivants : ') + surv.map((p) => p.name).join(', ') : 'Tout le monde a été éliminé !';
+    $('endSub').textContent = 'Prochain thème bientôt…';
+    $('miniQr').hidden = true;
+  }
+  if (s.phase === 'final') {
+    const r = ranking(s.players), top = r.filter((x) => x.rank === 1).map((x) => x.p.name);
+    $('endKicker').textContent = 'Partie terminée';
+    $('endTitle').textContent = '🏆 ' + (top.length ? top.join(' & ') : 'Bravo !');
+    $('endNames').textContent = s.worst.length ? '💀 ' + s.players.filter((p) => s.worst.includes(p.id)).map((p) => p.name).join(' & ') : '';
+    $('endSub').textContent = s.best.length ? 'Les rois… et les derniers.' : '';
+    $('miniQr').hidden = true;
+  }
+}
+
+function fit() {
+  const box = $('themeline'), t = $('themetext');
+  if (!box.clientHeight) return;
+  let size = Math.min(box.clientWidth / 5, box.clientHeight * 0.9, 220);
+  t.style.fontSize = size + 'px';
+  while ((t.scrollWidth > box.clientWidth || t.offsetHeight > box.clientHeight) && size > 18) { size -= 4; t.style.fontSize = size + 'px'; }
+}
+
+setInterval(() => {
+  if (!st || st.phase !== 'answering') return;
+  const bt = $('bigtimer'), n = secs(st);
+  bt.textContent = n; bt.classList.toggle('low', n <= 5);
+}, 100);
+addEventListener('resize', () => { fitKey = ''; render(); });
+</script>
+</body>
+</html>

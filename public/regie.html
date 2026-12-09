@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IFPECLASTP - Régie</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-palette="ose">
+<div class="regie">
+  <div class="rbar">
+    <div class="grp"><span class="logo">IFPECLASTP · RÉGIE</span><span class="code" id="code">····</span></div>
+    <div class="grp">
+      <a class="btn ghost" id="openShow" target="_blank" rel="noopener">📺 Ouvrir le show</a>
+      <button class="btn ghost" id="copyJoin">🔗 Copier le lien joueurs</button>
+      <select class="field" id="palette" style="width:auto" title="Ambiance">
+        <option value="ose">Ambiance Ose</option><option value="neon">Ambiance Néon</option><option value="tv">Ambiance Jeu TV</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="rmain">
+    <div style="display:grid;gap:14px">
+      <!-- Réglage du thème (lobby / recap / ready tour 0) -->
+      <div class="panel" id="pSetup">
+        <h2 id="setupTitle">Thème 1</h2>
+        <div class="note" id="setupNote"></div>
+        <input class="field" id="theme" maxlength="60" placeholder="Ex : Personnages de Harry Potter" list="ideas" autocomplete="off">
+        <datalist id="ideas">
+          <option value="Personnages de Harry Potter"><option value="Pays d'Europe"><option value="Super-héros"><option value="Marques de voiture">
+          <option value="Films Disney"><option value="Fruits et légumes"><option value="Footballeurs célèbres"><option value="Villes de France">
+          <option value="Animaux de la ferme"><option value="Chanteurs français"><option value="Métiers"><option value="Sports olympiques">
+        </datalist>
+        <div class="row">
+          <label>Tours (2 à 10)<input class="field" id="tours" type="number" min="2" max="10" value="3"></label>
+          <label>Chrono (secondes)<input class="field" id="duration" type="number" min="5" max="180" step="5" value="30"></label>
+        </div>
+        <div class="row">
+          <button class="btn big" id="btnShowTheme" style="flex:1">📺 Afficher le thème</button>
+          <button class="btn ghost" id="btnIdea" title="Idée au hasard">🎲</button>
+        </div>
+        <button class="btn danger" id="btnFinish1" hidden>🏁 Terminer la partie</button>
+      </div>
+
+      <!-- Thème affiché, avant un tour -->
+      <div class="panel" id="pReady" hidden>
+        <h2 id="readyTitle"></h2>
+        <div class="note" id="readyNote"></div>
+        <button class="btn big" id="btnStart"></button>
+        <div class="row">
+          <button class="btn ghost" id="btnEditTheme" style="flex:1">✏️ Changer le thème</button>
+          <button class="btn ghost" id="btnEndTheme" style="flex:1">⏭ Terminer le thème</button>
+        </div>
+      </div>
+
+      <!-- Tour en cours -->
+      <div class="panel" id="pAnswer" hidden>
+        <h2 id="answerTitle"></h2>
+        <div class="rtimer" id="rtimer">30</div>
+        <div class="note" id="answerNote"></div>
+        <div class="row"><button class="btn ghost" id="btnAdd" style="flex:1">+10 s</button><button class="btn" id="btnEnd" style="flex:1">⏹ Fin du tour</button></div>
+      </div>
+
+      <!-- Vérification -->
+      <div class="panel" id="pReview" hidden>
+        <h2 id="reviewTitle"></h2>
+        <button class="btn alt big" id="btnReveal">👁 Révéler les réponses</button>
+        <div class="note">Clique sur un joueur pour le passer en rouge (éliminé). Les doublons sont regroupés.</div>
+        <div class="row"><button class="btn ghost" id="btnAuto" style="flex:1">⚡ Marquer doublons / sans réponse</button><button class="btn ghost" id="btnClear">Tout décocher</button></div>
+        <div class="note" id="reviewSum"></div>
+        <button class="btn big" id="btnValidate">✅ Valider le tour</button>
+      </div>
+
+      <div class="panel" id="pFinal" hidden>
+        <h2>🏁 Partie terminée</h2>
+        <div class="note" id="finalNote"></div>
+      </div>
+
+      <div class="panel">
+        <div class="note" id="status"></div>
+        <div class="row">
+          <button class="btn ghost" id="btnFinish2" style="flex:1" hidden>🏁 Terminer la partie</button>
+          <button class="btn ghost" id="btnReset" style="flex:1">↺ Nouvelle partie (scores à 0)</button>
+        </div>
+        <button class="btn ghost" id="btnNewRoom">Nouvelle salle (nouveau code)</button>
+      </div>
+    </div>
+
+    <div class="panel"><h2 id="playersTitle">Joueurs</h2><div class="pgrid" id="pgrid"></div></div>
+  </div>
+</div>
+<script src="/shared.js"></script>
+<script>
+const { h, pts, secs } = IF;
+const $ = (id) => document.getElementById(id);
+const KEY = 'ifpeclastp.regie';
+let st = null, net = null, editing = false;
+const send = (a, extra) => net && net.send(Object.assign({ a }, extra));
+
+function toast(msg) { const t = h('div', { class: 'toast', text: msg }); document.body.append(t); setTimeout(() => t.remove(), 2800); }
+
+async function create() {
+  const r = await (await fetch('/api/room', { method: 'POST' })).json();
+  const s = { code: r.code, token: r.token };
+  localStorage.setItem(KEY, JSON.stringify(s));
+  return s;
+}
+async function boot(forceNew) {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
+  if (forceNew || !s) s = await create();
+  $('code').textContent = s.code;
+  $('openShow').href = '/show?room=' + s.code;
+  window.joinUrl = location.origin + '/play?room=' + s.code;
+  net = IF.connect({
+    room: s.code, role: 'regie', token: s.token,
+    onState: (x) => { st = x; render(); },
+    onMsg: (m) => { if (m.t === 'err') toast(m.msg); },
+    onFatal: async () => { toast('Salle expirée : nouvelle salle créée'); await boot(true); },
+  });
+}
+
+$('copyJoin').onclick = async () => { try { await navigator.clipboard.writeText(joinUrl); toast('Lien copié'); } catch { prompt('Lien joueurs', joinUrl); } };
+$('palette').onchange = (e) => send('palette', { v: e.target.value });
+$('btnIdea').onclick = () => { const o = [...$('ideas').options].map((x) => x.value); $('theme').value = o[Math.floor(Math.random() * o.length)]; };
+$('btnShowTheme').onclick = () => {
+  const theme = $('theme').value.trim();
+  if (!theme) return toast('Écris un thème');
+  localStorage.setItem('ifpeclastp.cfg', JSON.stringify({ tours: $('tours').value, duration: $('duration').value }));
+  editing = false;
+  send('showTheme', { theme, tours: +$('tours').value, duration: +$('duration').value });
+};
+$('btnStart').onclick = () => send('startTour');
+$('btnEditTheme').onclick = () => { editing = true; render(); $('theme').focus(); };
+$('btnEndTheme').onclick = () => confirm('Terminer ce thème maintenant ?') && send('endTheme');
+$('btnAdd').onclick = () => send('addTime');
+$('btnEnd').onclick = () => send('endTour');
+$('btnReveal').onclick = () => send('reveal');
+$('btnAuto').onclick = () => send('applySuggestions');
+$('btnClear').onclick = () => send('clearFlags');
+$('btnValidate').onclick = () => {
+  const f = st.players.filter((p) => p.flagged).length, alive = st.aliveCount;
+  if (alive > 0 && f === alive && !confirm('Tous les joueurs en vie sont en rouge : personne ne marquera. Valider ?')) return;
+  send('validate');
+};
+const fin = () => confirm('Terminer la partie et afficher le classement final ?') && send('finish');
+$('btnFinish1').onclick = fin; $('btnFinish2').onclick = fin;
+$('btnReset').onclick = () => confirm('Remettre tous les scores à 0 et revenir à la salle d\'attente ?') && send('reset');
+$('btnNewRoom').onclick = () => { if (confirm('Créer une nouvelle salle ? Les joueurs devront rescanner le QR code.')) boot(true); };
+try { const c = JSON.parse(localStorage.getItem('ifpeclastp.cfg') || 'null'); if (c) { $('tours').value = c.tours; $('duration').value = c.duration; } } catch {}
+
+function norm(s) { return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); }
+
+function render() {
+  const s = st; if (!s) return;
+  document.body.dataset.palette = s.palette; $('palette').value = s.palette;
+  const P = s.phase;
+  const setup = P === 'lobby' || P === 'recap' || (P === 'ready' && s.tourNo === 0 && editing);
+  $('pSetup').hidden = !setup;
+  $('pReady').hidden = !(P === 'ready' && !setup);
+  $('pAnswer').hidden = P !== 'answering';
+  $('pReview').hidden = P !== 'review';
+  $('pFinal').hidden = P !== 'final';
+  $('btnFinish1').hidden = !(P === 'recap');
+  $('btnFinish2').hidden = P === 'lobby' || P === 'final';
+  $('btnEditTheme').hidden = s.tourNo !== 0;
+  $('btnEndTheme').hidden = s.tourNo === 0;
+
+  const nextNo = P === 'ready' ? s.themeNo : s.themeNo + 1;
+  $('setupTitle').textContent = `Thème ${nextNo}/${s.maxThemes}`;
+  $('setupNote').textContent = P === 'lobby' ? 'Attends que tout le monde ait scanné le QR code, puis écris le thème.' : P === 'recap' ? 'Thème terminé. Prépare le suivant (ou termine la partie).' : '';
+  $('readyTitle').textContent = `Thème ${s.themeNo}/${s.maxThemes} : « ${s.theme} »`;
+  $('readyNote').textContent = `${s.aliveCount} joueur(s) en vie · ${s.toursTotal} tours · chrono ${s.duration}s`;
+  $('btnStart').textContent = `▶ Lancer le chrono — Tour ${s.tourNo + 1}/${s.toursTotal}`;
+  $('answerTitle').textContent = `« ${s.theme} » · Tour ${s.tourNo}/${s.toursTotal}`;
+  $('reviewTitle').textContent = `Vérification · Tour ${s.tourNo}/${s.toursTotal}`;
+  $('btnReveal').hidden = s.revealed;
+
+  const alive = s.players.filter((p) => p.alive && !p.spectator);
+  $('answerNote').textContent = `${alive.filter((p) => p.answered).length}/${alive.length} ont répondu`;
+  const f = s.players.filter((p) => p.flagged).length;
+  const gain = (s.elimCount + f) * s.step;
+  $('reviewSum').textContent = `${f} éliminé(s) · ${alive.length - f} survivant(s) → +${gain} pts chacun`;
+  $('finalNote').textContent = 'Le classement est affiché sur le show. « Nouvelle partie » remet les scores à zéro.';
+  $('status').textContent = `${s.players.length} joueur(s) · ${P === 'lobby' ? 'salle d\'attente' : `thème ${s.themeNo}/${s.maxThemes}`}`;
+  $('playersTitle').textContent = `Joueurs (${s.players.length})`;
+
+  let list = [...s.players];
+  if (P === 'review') list.sort((a, b) => (b.alive - a.alive) || norm(a.answer).localeCompare(norm(b.answer)) || a.name.localeCompare(b.name));
+  const grid = $('pgrid'); grid.replaceChildren();
+  list.forEach((p) => {
+    const click = P === 'review' && p.alive && !p.spectator;
+    const dead = !p.alive && !p.spectator;
+    const card = h('div', { class: 'rp' + (click ? ' click' : '') + (p.flagged ? ' flag' : '') + (dead || p.spectator ? ' dead' : '') + (p.connected ? '' : ' off'), style: `--pc:${p.color}`,
+      onclick: click ? () => send('flag', { id: p.id }) : null },
+      h('button', { class: 'kick', title: 'Retirer', text: '✕', onclick: (e) => { e.stopPropagation(); if (confirm('Retirer ' + p.name + ' ?')) send('kick', { id: p.id }); } }),
+      h('div', { class: 'nm' }, h('i'), p.name),
+      (P === 'answering' || P === 'review') && p.alive && !p.spectator ? h('div', { class: 'an', text: p.answer || '—' }) : null,
+      p.sug ? h('span', { class: 'badge' + (p.sug === 'doublon' ? '' : ' warn'), text: p.sug }) : null,
+      p.spectator ? h('span', { class: 'badge warn', text: 'arrive au prochain thème' }) : dead ? h('span', { class: 'badge warn', text: 'éliminé du thème' }) : null,
+      h('div', { class: 'sc', text: pts(p.score) + (p.lastGain && (P === 'ready' || P === 'recap') ? `  (+${p.lastGain})` : '') }));
+    grid.append(card);
+  });
+}
+setInterval(() => { if (st && st.phase === 'answering') $('rtimer').textContent = secs(st); }, 200);
+boot();
+</script>
+</body>
+</html>
