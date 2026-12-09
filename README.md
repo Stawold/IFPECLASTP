@@ -12,7 +12,7 @@ Trois pages : `/regie` (animateur), `/show` (écran géant), `/play` (téléphon
 2. Les joueurs scannent le QR code du show, choisissent un pseudo et une couleur.
 3. La régie écrit un thème, choisit le nombre de tours (2 à 10) et le chrono (30 s par défaut), puis « Afficher le thème » et « Lancer le chrono ».
 4. Fin du chrono : « Révéler » les réponses, cliquer sur les joueurs au même nom (rouge = éliminé) ou « Marquer doublons », puis « Valider le tour ».
-5. Jusqu'à 8 thèmes. Le meilleur : cadre doré + couronne. Le dernier : cadre noir + crâne.
+5. Jusqu'à 8 thèmes. Ambiance visuelle : Néon arcade. Le meilleur : cadre doré + couronne. Le dernier : cadre noir + crâne.
 
 ## Règles de points
 Un thème = plusieurs tours. À chaque tour validé, chaque survivant gagne **100 pts × nombre total de joueurs éliminés depuis le début du thème**.

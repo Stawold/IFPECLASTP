@@ -7,21 +7,11 @@
   --ok: #22c55e;
   --gold: #ffcc33;
 }
-/* Ambiances : choisies depuis la régie */
-[data-palette='ose'] {
-  --bg: radial-gradient(1200px 700px at 15% 0%, #4a8a7c 0%, transparent 60%), radial-gradient(900px 600px at 100% 100%, #dc7e25 0%, transparent 55%), #214038;
-  --fg: #fffbea; --muted: #cfd9d3; --accent: #ffd966; --accent2: #dc7e25; --accent-ink: #2b2b2b;
-  --panel: rgba(255, 255, 255, .09); --card: #fffbea; --card-fg: #214038;
-}
-[data-palette='neon'] {
-  --bg: radial-gradient(900px 600px at 0% 0%, #5b1fa8 0%, transparent 60%), radial-gradient(900px 600px at 100% 100%, #0a5f8a 0%, transparent 55%), #12062b;
-  --fg: #ffffff; --muted: #c9bfe6; --accent: #22e5ff; --accent2: #ff2ea6; --accent-ink: #0b0620;
-  --panel: rgba(255, 255, 255, .08); --card: #1c0f40; --card-fg: #ffffff;
-}
-[data-palette='tv'] {
-  --bg: radial-gradient(1000px 700px at 50% -10%, #2f55d4 0%, transparent 65%), #06133d;
-  --fg: #ffffff; --muted: #bcd0ff; --accent: #ffc533; --accent2: #4cc2ff; --accent-ink: #1a1400;
-  --panel: rgba(255, 255, 255, .09); --card: #0d2466; --card-fg: #ffffff;
+/* Ambiance Néon arcade */
+[data-palette] {
+  --bg: radial-gradient(900px 600px at 0% 0%, #3a1a7a 0%, transparent 60%), radial-gradient(900px 600px at 100% 100%, #7a0f5a 0%, transparent 55%), #1a0b3b;
+  --fg: #ffffff; --muted: #c9bfe6; --accent: #22e5ff; --accent2: #ff2e97; --accent-ink: #0b0620;
+  --panel: rgba(255, 255, 255, .08); --card: #2b1560; --card-fg: #ffffff;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }

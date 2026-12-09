@@ -22,7 +22,7 @@ const COLORS = [
   '#ff8c1a', '#ffd60a', '#9be40a', '#12b76a', '#14b8c4', '#38bdf8', '#3b5bff', '#6d3cff',
   '#b44dff', '#e040c8', '#ff6fae', '#9a6b3f', '#8e9aaf', '#f5f5f5', '#86efc8', '#ffc9a3',
 ];
-const PALETTES = ['ose', 'neon', 'tv'];
+const PALETTES = ['neon'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 const rooms = new Map();
@@ -42,7 +42,7 @@ function newRoom() {
     code = Array.from({ length: 4 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
   } while (rooms.has(code));
   const room = {
-    code, token: rid(12), touched: Date.now(), palette: 'ose',
+    code, token: rid(12), touched: Date.now(), palette: 'neon',
     phase: 'lobby', // lobby | ready | answering | review | recap | final
     theme: '', themeNo: 0, toursTotal: 3, tourNo: 0, duration: DEFAULT_DURATION,
     endsAt: 0, revealed: false, elimCount: 0,

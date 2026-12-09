@@ -6,16 +6,13 @@
 <title>IFPECLASTP - Régie</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body data-palette="ose">
+<body data-palette="neon">
 <div class="regie">
   <div class="rbar">
     <div class="grp"><span class="logo">IFPECLASTP · RÉGIE</span><span class="code" id="code">····</span></div>
     <div class="grp">
       <a class="btn ghost" id="openShow" target="_blank" rel="noopener">📺 Ouvrir le show</a>
       <button class="btn ghost" id="copyJoin">🔗 Copier le lien joueurs</button>
-      <select class="field" id="palette" style="width:auto" title="Ambiance">
-        <option value="ose">Ambiance Ose</option><option value="neon">Ambiance Néon</option><option value="tv">Ambiance Jeu TV</option>
-      </select>
     </div>
   </div>
 
@@ -121,7 +118,6 @@ async function boot(forceNew) {
 }
 
 $('copyJoin').onclick = async () => { try { await navigator.clipboard.writeText(joinUrl); toast('Lien copié'); } catch { prompt('Lien joueurs', joinUrl); } };
-$('palette').onchange = (e) => send('palette', { v: e.target.value });
 $('btnIdea').onclick = () => { const o = [...$('ideas').options].map((x) => x.value); $('theme').value = o[Math.floor(Math.random() * o.length)]; };
 $('btnShowTheme').onclick = () => {
   const theme = $('theme').value.trim();
@@ -153,7 +149,7 @@ function norm(s) { return String(s || '').normalize('NFD').replace(/\p{M}/gu, ''
 
 function render() {
   const s = st; if (!s) return;
-  document.body.dataset.palette = s.palette; $('palette').value = s.palette;
+  
   const P = s.phase;
   const setup = P === 'lobby' || P === 'recap' || (P === 'ready' && s.tourNo === 0 && editing);
   $('pSetup').hidden = !setup;
