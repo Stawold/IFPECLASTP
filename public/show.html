@@ -11,22 +11,24 @@
   <div id="center">
     <!-- Salle d'attente -->
     <div id="c-lobby" style="display:contents">
-      <div class="title">IFPECLASTP</div>
+      <div class="title" role="img" aria-label="IFPECLASTP"><span>I</span><span>F</span><span class="dup">P</span><span>E</span><span>C</span><span>L</span><span>A</span><span>S</span><span>T</span><span class="dup">P</span></div>
+      <div class="tagline">Même réponse qu'un autre joueur ? Tu sors.</div>
       <div class="qrbox"><img id="qr" alt="QR code"></div>
       <div class="qrurl" id="qrurl"></div>
-      <div class="subline" id="lobbyCount">Scanne pour rejoindre</div>
+      <div class="subline" id="lobbyCount" hidden></div>
     </div>
     <!-- Thème / chrono -->
     <div id="c-theme" style="display:contents" hidden>
       <div class="kicker" id="kicker"></div>
       <div class="themeline" id="themeline"><span id="themetext"></span></div>
       <div class="bigtimer" id="bigtimer" hidden></div>
+      <div class="tbar" id="tbar" hidden><b id="tbarFill"></b></div>
       <div class="subline" id="subline"></div>
     </div>
     <!-- Fin de thème / final -->
     <div id="c-end" style="display:contents" hidden>
       <div class="kicker" id="endKicker"></div>
-      <div class="title" id="endTitle" style="font-size:min(5vw,8vh)"></div>
+      <div class="headline" id="endTitle" style="font-size:min(5vw,8vh)"></div>
       <div class="names" id="endNames"></div>
       <div class="subline" id="endSub"></div>
       <div class="qrbox" id="miniQr" style="padding:.8vh"><img id="qr2" alt="" style="height:min(12vh,9vw);width:min(12vh,9vw)"></div>
@@ -50,7 +52,7 @@ if (!room) { $('ask').style.display = 'grid'; stage.hidden = true; }
 else {
   const joinUrl = location.origin + '/play?room=' + room;
   $('qr').src = qrSrc(joinUrl); $('qr2').src = qrSrc(joinUrl);
-  $('qrurl').textContent = location.host + '/play  ·  code ' + room;
+  $('qrurl').textContent = 'code ' + room + '  ·  ' + location.host + '/play';
   IF.connect({ room, role: 'show', onState: (s) => { st = s; render(); }, onFatal: () => { $('qrurl').textContent = 'Salle introuvable'; } });
 }
 
@@ -137,12 +139,12 @@ function renderCenter(s) {
   $('c-theme').style.display = themed ? 'contents' : 'none';
   $('c-end').style.display = (!lobby && !themed) ? 'contents' : 'none';
   const n = s.players.length;
-  if (lobby) $('lobbyCount').textContent = n ? n + (n > 1 ? ' joueurs connectés' : ' joueur connecté') : 'Scanne le QR code pour rejoindre';
+  if (lobby) $('qrurl').textContent = (n ? n + (n > 1 ? ' joueurs' : ' joueur') + '  ·  ' : '') + 'code ' + room + '  ·  ' + location.host + '/play';
   if (themed) {
     $('kicker').textContent = `Thème ${s.themeNo}/${s.maxThemes}` + (s.tourNo ? ` · Tour ${s.tourNo}/${s.toursTotal}` : '');
     $('themetext').textContent = s.theme;
     const bt = $('bigtimer');
-    bt.hidden = s.phase !== 'answering';
+    bt.hidden = s.phase !== 'answering'; $('tbar').hidden = s.phase !== 'answering';
     let sub = '';
     const alive = s.players.filter((p) => p.alive && !p.spectator);
     if (s.phase === 'ready') sub = s.tourNo ? `Tour ${s.tourNo + 1} · ${s.aliveCount} en vie` : `Prêts ? ${s.aliveCount} joueurs · ${s.toursTotal} tours`;
@@ -181,6 +183,7 @@ setInterval(() => {
   if (!st || st.phase !== 'answering') return;
   const bt = $('bigtimer'), n = secs(st);
   bt.textContent = n; bt.classList.toggle('low', n <= 5);
+  $('tbarFill').style.width = Math.max(0, Math.min(100, ((st.endsAt - IF.serverNow()) / (st.duration * 1000)) * 100)) + '%';
 }, 100);
 addEventListener('resize', () => { fitKey = ''; render(); });
 </script>
