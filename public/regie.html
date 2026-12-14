@@ -83,6 +83,8 @@
       </div>
     </div>
 
+    <div class="panel" id="pWords" hidden><h2 id="wordsTitle">Mots déjà dits</h2><div id="wordsBody"></div></div>
+
     <div class="panel"><h2 id="playersTitle">Joueurs</h2><div class="pgrid" id="pgrid"></div></div>
   </div>
 </div>
@@ -180,6 +182,14 @@ function render() {
   $('finalNote').textContent = 'Le classement est affiché sur le show. « Nouvelle partie » remet les scores à zéro.';
   $('status').textContent = `${s.players.length} joueur(s) · ${P === 'lobby' ? 'salle d\'attente' : `thème ${s.themeNo}/${s.maxThemes}`}`;
   $('playersTitle').textContent = `Joueurs (${s.players.length})`;
+
+  const wl = s.wordLog || [];
+  $('pWords').hidden = !wl.length || P === 'lobby' || P === 'recap' || P === 'final';
+  const total = wl.reduce((a, t) => a + t.words.length, 0);
+  $('wordsTitle').textContent = `Mots déjà dits (${total})`;
+  $('wordsBody').replaceChildren(...wl.map((t) => h('div', { class: 'wtour' },
+    h('b', { text: `Tour ${t.tour}` }),
+    h('div', { class: 'wchips' }, ...t.words.map((x) => h('span', { class: 'wchip' + (x.n > 1 ? ' dup' : ''), text: x.n > 1 ? `${x.w} ×${x.n}` : x.w }))))));
 
   let list = [...s.players];
   if (P === 'review') list.sort((a, b) => (b.alive - a.alive) || norm(a.answer).localeCompare(norm(b.answer)) || a.name.localeCompare(b.name));

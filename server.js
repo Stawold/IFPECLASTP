@@ -45,7 +45,7 @@ function newRoom() {
     code, token: rid(12), touched: Date.now(), palette: 'neon',
     phase: 'lobby', // lobby | ready | answering | review | recap | final
     theme: '', themeNo: 0, toursTotal: 3, tourNo: 0, duration: DEFAULT_DURATION,
-    endsAt: 0, revealed: false, elimCount: 0, usedWords: new Set(),
+    endsAt: 0, revealed: false, elimCount: 0, usedWords: new Set(), wordLog: [],
     players: new Map(), clients: new Set(), timer: null, bt: null,
   };
   rooms.set(code, room);
@@ -92,7 +92,7 @@ function view(room, role, pid) {
     palette: room.palette, phase: room.phase, theme: room.theme, themeNo: room.themeNo,
     maxThemes: MAX_THEMES, toursTotal: room.toursTotal, tourNo: room.tourNo, duration: room.duration,
     endsAt: room.endsAt, revealed: room.revealed, elimCount: room.elimCount,
-    aliveCount: inTheme(room).length, players, colors: COLORS, palettes: PALETTES, step: STEP,
+    wordLog: role === 'regie' ? room.wordLog : undefined, aliveCount: inTheme(room).length, players, colors: COLORS, palettes: PALETTES, step: STEP,
     limits: { minTours: MIN_TOURS, maxTours: MAX_TOURS },
     best: rank ? all.filter((p) => p.score === max).map((p) => p.id) : [],
     worst: rank ? all.filter((p) => p.score === min).map((p) => p.id) : [],
@@ -121,7 +121,7 @@ function endAnswering(room) {
 }
 function resetGame(room) {
   clearTimeout(room.timer);
-  Object.assign(room, { phase: 'lobby', theme: '', themeNo: 0, tourNo: 0, elimCount: 0, endsAt: 0, revealed: false, usedWords: new Set() });
+  Object.assign(room, { phase: 'lobby', theme: '', themeNo: 0, tourNo: 0, elimCount: 0, endsAt: 0, revealed: false, usedWords: new Set(), wordLog: [] });
   playersOf(room).forEach((p) => Object.assign(p, {
     score: 0, alive: true, spectator: false, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0,
   }));
@@ -135,6 +135,9 @@ function validateTour(room) {
   const out = act.filter((p) => p.flagged);
   const surv = act.filter((p) => !p.flagged);
   act.forEach((p) => { const n = norm(p.answer); if (n) room.usedWords.add(n); }); // mots passés : interdits aux tours suivants
+  const seen = new Map();
+  act.forEach((p) => { const n = norm(p.answer); if (!n) return; const e = seen.get(n) || { w: p.answer, n: 0 }; e.n++; seen.set(n, e); });
+  room.wordLog.push({ tour: room.tourNo, words: [...seen.values()].sort((a, b) => a.w.localeCompare(b.w, 'fr')) });
   room.elimCount += out.length;
   const gain = room.elimCount * STEP;
   surv.forEach((p) => {
@@ -163,7 +166,7 @@ function regieAction(room, c, m) {
       room.theme = theme;
       room.toursTotal = clamp(parseInt(m.tours, 10) || 3, MIN_TOURS, MAX_TOURS);
       room.duration = clamp(parseInt(m.duration, 10) || DEFAULT_DURATION, 5, 180);
-      room.tourNo = 0; room.elimCount = 0; room.revealed = false; room.usedWords = new Set();
+      room.tourNo = 0; room.elimCount = 0; room.revealed = false; room.usedWords = new Set(); room.wordLog = [];
       ps.forEach((p) => Object.assign(p, {
         alive: true, spectator: false, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0,
       }));

@@ -62,6 +62,10 @@ function client(base, q) {
   const sg = Object.fromEntries(regie.st.players.map((p) => [p.name, p.sug]));
   assert.strictEqual(sg.J5, 'déjà dit'); assert.strictEqual(sg.J6, 'déjà dit'); assert.strictEqual(sg.J7, null);
   regie.send({ a: 'validate' }); await wait(100);
+  // la régie voit la liste des mots donnés (tours validés), pas le show ni les joueurs
+  assert.strictEqual(regie.st.wordLog.length, 2); assert.strictEqual(regie.st.wordLog[0].tour, 1);
+  assert.ok(regie.st.wordLog[1].words.some((x) => x.w === 'Nouveau'));
+  assert.strictEqual(show.st.wordLog, undefined); assert.strictEqual(P[0].st.wordLog, undefined);
   regie.send({ a: 'startTour' }); await wait(80); regie.send({ a: 'endTour' }); await wait(80); regie.send({ a: 'validate' }); await wait(100);
   regie.send({ a: 'reset' }); await wait(80);
   regie.send({ a: 'showTheme', theme: 'Harry Potter', tours: 3, duration: 30 }); await wait(80);
