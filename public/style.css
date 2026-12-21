@@ -159,3 +159,14 @@ body.show { overflow: hidden; height: 100vh; }
 .wchips { display: flex; flex-wrap: wrap; gap: 6px; }
 .wchip { padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); font-size: .9rem; }
 .wchip.dup { border-color: var(--danger); color: var(--danger); }
+
+/* mes anciens guess (téléphone joueur) */
+.hist { text-align: left; }
+.hist summary { cursor: pointer; font-weight: 700; }
+.hist .hgrp { margin-top: 12px; }
+.hist .hth { font-size: .8rem; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
+.hist ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.hist li { display: flex; gap: 10px; align-items: baseline; }
+.hist li .muted { font-size: .8rem; min-width: 3.6em; }
+.hist li.lost b { text-decoration: line-through; color: var(--danger); }
+.hist li .tag { font-size: .7rem; color: var(--danger); text-transform: uppercase; }

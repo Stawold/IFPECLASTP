@@ -92,6 +92,7 @@ function view(room, role, pid) {
     palette: room.palette, phase: room.phase, theme: room.theme, themeNo: room.themeNo,
     maxThemes: MAX_THEMES, toursTotal: room.toursTotal, tourNo: room.tourNo, duration: room.duration,
     endsAt: room.endsAt, revealed: room.revealed, elimCount: room.elimCount,
+    myHistory: role === 'player' && pid && room.players.has(pid) ? room.players.get(pid).history : undefined,
     wordLog: role === 'regie' ? room.wordLog : undefined, aliveCount: inTheme(room).length, players, colors: COLORS, palettes: PALETTES, step: STEP,
     limits: { minTours: MIN_TOURS, maxTours: MAX_TOURS },
     best: rank ? all.filter((p) => p.score === max).map((p) => p.id) : [],
@@ -123,7 +124,7 @@ function resetGame(room) {
   clearTimeout(room.timer);
   Object.assign(room, { phase: 'lobby', theme: '', themeNo: 0, tourNo: 0, elimCount: 0, endsAt: 0, revealed: false, usedWords: new Set(), wordLog: [] });
   playersOf(room).forEach((p) => Object.assign(p, {
-    score: 0, alive: true, spectator: false, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0,
+    score: 0, alive: true, spectator: false, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0, history: [],
   }));
 }
 function themeEnd(room) {
@@ -138,6 +139,8 @@ function validateTour(room) {
   const seen = new Map();
   act.forEach((p) => { const n = norm(p.answer); if (!n) return; const e = seen.get(n) || { w: p.answer, n: 0 }; e.n++; seen.set(n, e); });
   room.wordLog.push({ tour: room.tourNo, words: [...seen.values()].sort((a, b) => a.w.localeCompare(b.w, 'fr')) });
+  // historique personnel : chaque joueur ne voit que ses propres réponses
+  act.forEach((p) => p.history.push({ themeNo: room.themeNo, theme: room.theme, tour: room.tourNo, w: p.answer || '', out: p.flagged }));
   room.elimCount += out.length;
   const gain = room.elimCount * STEP;
   surv.forEach((p) => {
@@ -246,7 +249,7 @@ function playerAction(room, c, m) {
     const canPlay = room.phase === 'lobby' || (room.phase === 'ready' && room.tourNo === 0);
     const p = {
       id: rid(6), token: rid(8), name, color: m.color, joinedAt: Date.now(), connected: true, score: 0,
-      alive: canPlay, spectator: !canPlay, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0,
+      alive: canPlay, spectator: !canPlay, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0, history: [],
     };
     room.players.set(p.id, p);
     c.pid = p.id;

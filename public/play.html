@@ -49,6 +49,11 @@
     <div class="box out" id="gOut" hidden><h2>💥 Éliminé pour ce thème</h2><div class="muted">Regarde l'écran, tu reviens au prochain thème !</div></div>
     <div class="box" id="gGain" hidden><div class="gain" id="gainTxt"></div><div class="muted">Tu es toujours en vie !</div></div>
     <div class="box" id="gEnd" hidden><h2 id="endTitle"></h2><div class="muted" id="endSub"></div></div>
+
+    <details class="box hist" id="gHist" hidden>
+      <summary>Mes anciens guess <span class="muted" id="histN"></span></summary>
+      <div id="histList"></div>
+    </details>
   </div>
   <div class="note muted" id="conn" style="text-align:center" hidden>Reconnexion…</div>
 </div>
@@ -142,7 +147,22 @@ function render() {
     }
   }
   for (const k in v) $(k).hidden = !v[k];
+  renderHistory(s.myHistory || []);
   lastPhaseKey = key;
+}
+
+// Mes réponses passées (seulement les miennes, envoyées par le serveur à moi seul)
+let histKey = '';
+function renderHistory(hist) {
+  $('gHist').hidden = !hist.length;
+  const k = JSON.stringify(hist); if (k === histKey) return; histKey = k;
+  $('histN').textContent = `(${hist.length})`;
+  const groups = [];
+  hist.forEach((x) => { let g = groups[groups.length - 1]; if (!g || g.no !== x.themeNo) groups.push(g = { no: x.themeNo, theme: x.theme, items: [] }); g.items.push(x); });
+  $('histList').replaceChildren(...groups.reverse().map((g) => h('div', { class: 'hgrp' },
+    h('div', { class: 'hth' }, `Thème ${g.no} · ${g.theme}`),
+    h('ul', {}, ...g.items.map((x) => h('li', { class: x.out ? 'lost' : '' },
+      h('span', { class: 'muted' }, `Tour ${x.tour}`), h('b', {}, x.w || '—'), x.out ? h('span', { class: 'tag' }, 'éliminé') : null))))));
 }
 
 setInterval(() => {

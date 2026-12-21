@@ -66,8 +66,14 @@ function client(base, q) {
   assert.strictEqual(regie.st.wordLog.length, 2); assert.strictEqual(regie.st.wordLog[0].tour, 1);
   assert.ok(regie.st.wordLog[1].words.some((x) => x.w === 'Nouveau'));
   assert.strictEqual(show.st.wordLog, undefined); assert.strictEqual(P[0].st.wordLog, undefined);
+  // chaque joueur voit seulement ses propres anciens guess
+  assert.deepStrictEqual(P[7].st.myHistory.map((x) => x.w), ['Perso 7', 'Nouveau']);
+  assert.strictEqual(P[0].st.myHistory[0].out, true);
+  assert.strictEqual(regie.st.myHistory, undefined); assert.strictEqual(show.st.myHistory, undefined);
+  assert.ok(!JSON.stringify(P[7].st).includes('Perso 3'), 'pas les guess des autres');
   regie.send({ a: 'startTour' }); await wait(80); regie.send({ a: 'endTour' }); await wait(80); regie.send({ a: 'validate' }); await wait(100);
   regie.send({ a: 'reset' }); await wait(80);
+  assert.strictEqual(P[7].st.myHistory.length, 0, 'historique vidé à la remise à zéro');
   regie.send({ a: 'showTheme', theme: 'Harry Potter', tours: 3, duration: 30 }); await wait(80);
   regie.send({ a: 'startTour' }); await wait(80);
   P.forEach((p, i) => p.send({ a: 'answer', text: i < 2 ? 'Harry' : 'Perso ' + i })); await wait(150);
