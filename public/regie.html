@@ -29,6 +29,7 @@
           <label>Tours (2 à 10)<input class="field" id="tours" type="number" min="2" max="10" value="3"></label>
           <label>Chrono (secondes)<input class="field" id="duration" type="number" min="5" max="180" step="5" value="30"></label>
         </div>
+        <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="sudden"> ☠ Mort subite (3 joueurs, 8 tours) : dès que 2 joueurs écrivent pareil, le 3e gagne 100 pts × tours joués</label>
         <div class="row">
           <button class="btn big" id="btnShowTheme" style="flex:1">📺 Afficher le thème</button>
           <button class="btn ghost" id="btnIdea" title="Idée au hasard">🎲</button>
@@ -137,7 +138,7 @@ $('btnShowTheme').onclick = () => {
   if (!theme) return toast('Écris un thème');
   localStorage.setItem('ifpeclastp.cfg', JSON.stringify({ tours: $('tours').value, duration: $('duration').value }));
   editing = false;
-  send('showTheme', { theme, tours: +$('tours').value, duration: +$('duration').value });
+  send('showTheme', { theme, tours: +$('tours').value, duration: +$('duration').value, sudden: $('sudden').checked });
 };
 $('btnStart').onclick = () => send('startTour');
 $('btnEditTheme').onclick = () => { editing = true; render(); $('theme').focus(); };
@@ -180,7 +181,7 @@ function render() {
   $('setupTitle').textContent = `Thème ${nextNo}/${s.maxThemes}`;
   $('setupNote').textContent = P === 'lobby' ? 'Attends que tout le monde ait scanné le QR code, puis écris le thème.' : P === 'recap' ? 'Thème terminé. Prépare le suivant (ou termine la partie).' : '';
   $('readyTitle').textContent = `Thème ${s.themeNo}/${s.maxThemes} : « ${s.theme} »`;
-  $('readyNote').textContent = `${s.aliveCount} joueur(s) en vie · ${s.toursTotal} tours · chrono ${s.duration}s`;
+  $('readyNote').textContent = (s.sudden ? '☠ MORT SUBITE · ' : '') + `${s.aliveCount} joueur(s) en vie · ${s.toursTotal} tours · chrono ${s.duration}s`;
   $('btnStart').textContent = `▶ Lancer le chrono — Tour ${s.tourNo + 1}/${s.toursTotal}`;
   $('answerTitle').textContent = `« ${s.theme} » · Tour ${s.tourNo}/${s.toursTotal}`;
   $('reviewTitle').textContent = `Vérification · Tour ${s.tourNo}/${s.toursTotal}`;
@@ -190,7 +191,8 @@ function render() {
   $('answerNote').textContent = `${alive.filter((p) => p.answered).length}/${alive.length} ont répondu`;
   const f = s.players.filter((p) => p.flagged).length;
   const gain = (s.elimCount + f) * s.step;
-  $('reviewSum').textContent = `${f} éliminé(s) · ${alive.length - f} survivant(s) → +${gain} pts chacun`;
+  if (s.sudden) $('reviewSum').textContent = 'Mort subite : si 2 réponses sont identiques, le 3e joueur gagne ' + (s.tourNo * s.step) + ' pts et le thème s\'arrête.';
+  else $('reviewSum').textContent = `${f} éliminé(s) · ${alive.length - f} survivant(s) → +${gain} pts chacun`;
   $('finalNote').textContent = 'Le classement est affiché sur le show. « Nouvelle partie » remet les scores à zéro.';
   $('status').textContent = `${s.players.length} joueur(s) · ${P === 'lobby' ? 'salle d\'attente' : `thème ${s.themeNo}/${s.maxThemes}`}`;
   $('playersTitle').textContent = `Joueurs (${s.players.length})`;

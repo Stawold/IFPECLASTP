@@ -17,6 +17,8 @@ const MAX_TOURS = 10;
 const DEFAULT_DURATION = 30;
 const STEP = 100; // points par joueur éliminé (cumulé sur le thème)
 const MAX_PLAYERS = 16;
+const SUDDEN_TOURS = 8; // mort subite : toujours 8 tours, exactement 3 joueurs
+const SUDDEN_PLAYERS = 3;
 const GRACE_MS = 700; // marge réseau avant de clore un tour
 const COLORS = [
   '#ff8c1a', '#ffd60a', '#9be40a', '#12b76a', '#14b8c4', '#38bdf8', '#3b5bff', '#6d3cff',
@@ -45,7 +47,7 @@ function newRoom() {
     code, token: rid(12), touched: Date.now(), palette: 'neon',
     phase: 'lobby', // lobby | ready | answering | review | recap | final
     theme: '', themeNo: 0, toursTotal: 3, tourNo: 0, duration: DEFAULT_DURATION,
-    endsAt: 0, revealed: false, elimCount: 0, usedWords: new Set(), wordLog: [],
+    endsAt: 0, revealed: false, sudden: false, suddenResult: null, elimCount: 0, usedWords: new Set(), wordLog: [],
     players: new Map(), clients: new Set(), timer: null, bt: null,
   };
   rooms.set(code, room);
@@ -64,7 +66,7 @@ function suggestions(room) {
     const n = norm(p.answer);
     if (!n) out.set(p.id, 'pas de réponse');
     else if (counts.get(n) > 1) out.set(p.id, 'doublon');
-    else if (room.usedWords.has(n)) out.set(p.id, 'déjà dit');
+    else if (!room.sudden && room.usedWords.has(n)) out.set(p.id, 'déjà dit');
   });
   return out;
 }
@@ -91,7 +93,7 @@ function view(room, role, pid) {
     t: 'state', now: Date.now(), code: room.code, role, me: pid && room.players.has(pid) ? pid : null,
     palette: room.palette, phase: room.phase, theme: room.theme, themeNo: room.themeNo,
     maxThemes: MAX_THEMES, toursTotal: room.toursTotal, tourNo: room.tourNo, duration: room.duration,
-    endsAt: room.endsAt, revealed: room.revealed, elimCount: room.elimCount,
+    endsAt: room.endsAt, revealed: room.revealed, sudden: room.sudden, suddenResult: room.suddenResult, suddenTours: SUDDEN_TOURS, elimCount: room.elimCount,
     myHistory: role === 'player' && pid && room.players.has(pid) ? room.players.get(pid).history : undefined,
     wordLog: role === 'regie' ? room.wordLog : undefined, aliveCount: inTheme(room).length, players, colors: COLORS, palettes: PALETTES, step: STEP,
     limits: { minTours: MIN_TOURS, maxTours: MAX_TOURS },
@@ -122,7 +124,7 @@ function endAnswering(room) {
 }
 function resetGame(room) {
   clearTimeout(room.timer);
-  Object.assign(room, { phase: 'lobby', theme: '', themeNo: 0, tourNo: 0, elimCount: 0, endsAt: 0, revealed: false, usedWords: new Set(), wordLog: [] });
+  Object.assign(room, { phase: 'lobby', theme: '', themeNo: 0, tourNo: 0, sudden: false, suddenResult: null, elimCount: 0, endsAt: 0, revealed: false, usedWords: new Set(), wordLog: [] });
   playersOf(room).forEach((p) => Object.assign(p, {
     score: 0, alive: true, spectator: false, answer: null, flagged: false, used: [], lastGain: 0, themeGain: 0, history: [],
   }));
@@ -131,7 +133,31 @@ function themeEnd(room) {
   room.phase = room.themeNo >= MAX_THEMES ? 'final' : 'recap';
 }
 
+/* Mort subite : dès que 2 joueurs écrivent la même chose, le 3e gagne 100 pts x nombre de tours joués. */
+function validateSudden(room) {
+  const act = inTheme(room);
+  const groups = new Map();
+  act.forEach((p) => { const n = norm(p.answer); if (!n) return; groups.set(n, (groups.get(n) || 0) + 1); });
+  const matched = (p) => { const n = norm(p.answer); return !!n && groups.get(n) > 1; };
+  const anyMatch = act.some(matched);
+  const seen = new Map();
+  act.forEach((p) => { const n = norm(p.answer); if (!n) return; const e = seen.get(n) || { w: p.answer, n: 0 }; e.n++; seen.set(n, e); });
+  room.wordLog.push({ tour: room.tourNo, words: [...seen.values()].sort((a, b) => a.w.localeCompare(b.w, 'fr')) });
+  act.forEach((p) => p.history.push({ themeNo: room.themeNo, theme: room.theme, tour: room.tourNo, w: p.answer || '', out: matched(p) }));
+  if (anyMatch) {
+    const gain = room.tourNo * STEP;
+    const winners = act.filter((p) => !matched(p));
+    winners.forEach((p) => { p.score += gain; p.themeGain += gain; p.lastGain = gain; });
+    room.suddenResult = { tour: room.tourNo, gain, winners: winners.map((p) => p.id), matchers: act.filter(matched).map((p) => p.id) };
+    themeEnd(room);
+  } else if (room.tourNo >= room.toursTotal) {
+    room.suddenResult = { tour: room.tourNo, gain: 0, winners: [], matchers: [] };
+    themeEnd(room);
+  } else room.phase = 'ready';
+}
+
 function validateTour(room) {
+  if (room.sudden) return validateSudden(room);
   const act = inTheme(room);
   const out = act.filter((p) => p.flagged);
   const surv = act.filter((p) => !p.flagged);
@@ -165,9 +191,12 @@ function regieAction(room, c, m) {
       const theme = clean(m.theme, 60);
       if (!theme) return err('Écris un thème.');
       if (ps.length < 2) return err('Il faut au moins 2 joueurs.');
+      const sudden = m.sudden === true;
+      if (sudden && ps.length !== SUDDEN_PLAYERS) return err(`La mort subite se joue à exactement ${SUDDEN_PLAYERS} joueurs (il y en a ${ps.length}).`);
       if (room.phase !== 'ready') room.themeNo += 1;
       room.theme = theme;
-      room.toursTotal = clamp(parseInt(m.tours, 10) || 3, MIN_TOURS, MAX_TOURS);
+      room.sudden = sudden; room.suddenResult = null;
+      room.toursTotal = sudden ? SUDDEN_TOURS : clamp(parseInt(m.tours, 10) || 3, MIN_TOURS, MAX_TOURS);
       room.duration = clamp(parseInt(m.duration, 10) || DEFAULT_DURATION, 5, 180);
       room.tourNo = 0; room.elimCount = 0; room.revealed = false; room.usedWords = new Set(); room.wordLog = [];
       ps.forEach((p) => Object.assign(p, {
@@ -198,11 +227,12 @@ function regieAction(room, c, m) {
     case 'flag': {
       if (room.phase !== 'review') return;
       const p = room.players.get(m.id);
+      if (room.sudden) return;
       if (p && p.alive && !p.spectator) p.flagged = typeof m.v === 'boolean' ? m.v : !p.flagged;
       break;
     }
     case 'applySuggestions':
-      if (room.phase !== 'review') return;
+      if (room.phase !== 'review' || room.sudden) return;
       for (const id of suggestions(room).keys()) room.players.get(id).flagged = true;
       break;
     case 'clearFlags':

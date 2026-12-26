@@ -149,7 +149,8 @@ function renderCenter(s) {
     const alive = s.players.filter((p) => p.alive && !p.spectator);
     if (s.phase === 'ready') sub = s.tourNo ? `Tour ${s.tourNo + 1} · ${s.aliveCount} en vie` : `Prêts ? ${s.aliveCount} joueurs · ${s.toursTotal} tours`;
     if (s.phase === 'answering') sub = `${alive.filter((p) => p.answered).length}/${alive.length} ont répondu`;
-    if (s.phase === 'review') sub = s.revealed ? 'Les doublons sont éliminés !' : 'Vérification des réponses…';
+    if (s.sudden && s.phase === 'ready') sub = s.tourNo ? `☠ Mort subite · pas de match, tour ${s.tourNo + 1}/${s.toursTotal}` : `☠ Mort subite · ${s.toursTotal} tours max · le 1er match gagne`;
+    if (s.phase === 'review') sub = s.sudden ? (s.revealed ? 'Deux réponses identiques ?' : 'Vérification des réponses…') : s.revealed ? 'Les doublons sont éliminés !' : 'Vérification des réponses…';
     $('subline').textContent = sub;
     requestAnimationFrame(fit);
   }
@@ -157,7 +158,9 @@ function renderCenter(s) {
     const surv = s.players.filter((p) => p.alive && !p.spectator);
     $('endKicker').textContent = `Fin du thème ${s.themeNo}/${s.maxThemes}`;
     $('endTitle').textContent = s.theme;
-    $('endNames').textContent = surv.length ? (surv.length === 1 ? 'Dernier en vie : ' : 'Survivants : ') + surv.map((p) => p.name).join(', ') : 'Tout le monde a été éliminé !';
+    const sr = s.suddenResult, nm = (ids) => s.players.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ');
+    if (s.sudden && sr) $('endNames').textContent = sr.winners.length ? `☠ Match au tour ${sr.tour} ! ${nm(sr.winners)} gagne ${sr.gain} pts` : sr.matchers.length ? `Match au tour ${sr.tour} : les 3 pareils, personne ne gagne` : `Aucun match en ${sr.tour} tours : personne ne gagne`;
+    else $('endNames').textContent = surv.length ? (surv.length === 1 ? 'Dernier en vie : ' : 'Survivants : ') + surv.map((p) => p.name).join(', ') : 'Tout le monde a été éliminé !';
     $('endSub').textContent = 'Prochain thème bientôt…';
     $('miniQr').hidden = true;
   }
