@@ -12,10 +12,12 @@
     <!-- Salle d'attente -->
     <div id="c-lobby" style="display:contents">
       <div class="title" role="img" aria-label="IFPECLASTP"><span>I</span><span>F</span><span class="dup">P</span><span>E</span><span>C</span><span>L</span><span>A</span><span>S</span><span>T</span><span class="dup">P</span></div>
-      <div class="tagline">Même réponse qu'un autre joueur ? Tu sors.</div>
+      <div class="tagline">Un mot que personne n'a dit</div>
+      <div class="subline" style="margin-top:-.4vh">Même réponse qu'un autre joueur ? Tu sors.</div>
       <div class="qrbox"><img id="qr" alt="QR code"></div>
       <div class="qrurl" id="qrurl"></div>
       <div class="subline" id="lobbyCount" hidden></div>
+      <img src="/img/mascotte.png" alt="" style="height:min(11vh,9vw);width:auto">
     </div>
     <!-- Thème / chrono -->
     <div id="c-theme" style="display:contents" hidden>
@@ -58,7 +60,7 @@ else {
 
 /* ----- placement des cadres autour du centre ----- */
 function layout(n) {
-  const W = stage.clientWidth, H = stage.clientHeight, m = Math.min(W, H) * 0.015, ratio = 0.66, VG = 1.4;
+  const W = stage.clientWidth, H = stage.clientHeight, m = Math.min(W, H) * 0.062, ratio = 0.66, VG = 1.4;
   let cw = Math.min(270, W / 6), ch, tp, capH, capV;
   const caps = () => {
     ch = cw * ratio; tp = cw * 0.3; // tp : place pour couronne / crâne au-dessus de la rangée du haut

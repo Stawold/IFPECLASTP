@@ -62,3 +62,9 @@ window.IF = (function () {
   }
   return { h, connect, ink, pts, qrSrc, secs, serverNow, ranking };
 })();
+// Logo en tuiles : enveloppe chaque lettre d'IFPECLASTP (les deux P sont barrés).
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-brand]').forEach((el) => {
+    el.innerHTML = el.innerHTML.replace('IFPECLASTP', '<span class="brand" aria-label="IFPECLASTP">' + [...'IFPECLASTP'].map((c, i) => '<span' + (i === 2 || i === 9 ? ' class="dup"' : '') + ' aria-hidden="true">' + c + '</span>').join('') + '</span>');
+  });
+});
